@@ -10,6 +10,8 @@ func Connect(args []string) error {
 	argCmd := flag.NewFlagSet("connect", flag.ContinueOnError)
 
 	portPtr := argCmd.Int("port", 22, "ssh connection port")
+	localPortPtr := argCmd.Int("local-port", 3000, "")
+	remotePortPtr := argCmd.Int("remote-port", 3000, "")
 	identityPtr := argCmd.String("identity", "", "ssh private key path")
 
 	if parseErr := argCmd.Parse(args); parseErr != nil {
@@ -61,6 +63,8 @@ func Connect(args []string) error {
 	}
 
 	fmt.Println(string(output))
+
+	tsukiuessh.StartLocalTunnel(client, *localPortPtr, *remotePortPtr)
 
 	return nil
 }
