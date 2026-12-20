@@ -1,0 +1,40 @@
+package cli
+
+import (
+	"fmt"
+	"net/netip"
+	"strings"
+	"unicode"
+)
+
+// 解析目标地址，转换成 user 和 host
+func parseAddress(address string) (user string, host string, err error) {
+	before, after, found := strings.Cut(address, "@")
+
+	if !found {
+		err = fmt.Errorf("invalid address: %s", address)
+		return
+	}
+
+	// 空白字符为非法字符
+	if strings.ContainsFunc(before, unicode.IsSpace) || strings.ContainsFunc(after, unicode.IsSpace) {
+		err = fmt.Errorf("user or host must not contain whitespace")
+		return
+	}
+
+	// host 里面不允许再出现 @
+	if strings.Contains(after, "@") {
+		err = fmt.Errorf("address must contain exactly one '@'")
+		return
+	}
+
+	if _, errAddr := netip.ParseAddr(after); errAddr != nil {
+		// 可能是 hostname 而非 ipv4/v6 地址
+		if errHostname := validateHostname(after); errHostname != nil {
+			err = errHostname
+			return
+		}
+	}
+
+	return before, after, nil
+}
