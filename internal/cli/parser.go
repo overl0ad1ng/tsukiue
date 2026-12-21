@@ -35,7 +35,8 @@ func parseAddress(address string) (user string, host string, err error) {
 	}
 
 	if _, errAddr := netip.ParseAddr(after); errAddr != nil {
-		// 可能是 hostname 而非 ipv4/v6 地址
+		// 合法 ip 直接通过 否则按 hostname 校验
+		// 避免 999.999.999.999 这类非法 ip 被当成域名漏过
 		if errHostname := validateHostname(after); errHostname != nil {
 			err = errHostname
 			return

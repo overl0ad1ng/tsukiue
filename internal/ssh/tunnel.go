@@ -2,9 +2,7 @@ package ssh
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"strconv"
@@ -13,14 +11,20 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// 启动一个 Tunnel 服务
+// 每次运行只会启动一个服务直到出现错误
 func StartLocalTunnel(
 	ctx context.Context,
 	client *ssh.Client,
 	localPort, remotePort int,
+	slots chan struct{},
+	dialWG *sync.WaitGroup,
 ) error {
 	var wg sync.WaitGroup
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(ctx) // tunnelCtx
 
+	// 必须先 cancel 再 Wait
+	// goroutine 要靠 ctx 退出，反过来会死锁
 	defer func() {
 		cancel()
 		wg.Wait()
@@ -37,6 +41,7 @@ func StartLocalTunnel(
 
 	fmt.Printf("Local listening on %s\n", localListener.Addr())
 
+	// Accept 不感知 ctx，只能通过关闭 Listener 来打断它
 	wg.Go(func() {
 		<-ctx.Done()
 		localListener.Close()
@@ -54,98 +59,11 @@ func StartLocalTunnel(
 		}
 
 		wg.Go(func() {
-			err := handleConnection(ctx, client, localConn, remoteAddr)
+			err := handleConnection(ctx, client, localConn, remoteAddr, slots, dialWG)
 
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 			}
 		})
 	}
-}
-
-func handleConnection(
-	ctx context.Context,
-	client *ssh.Client,
-	localConn net.Conn,
-	remoteAddr string,
-) error {
-	ctx, cancel := context.WithCancel(ctx)
-
-	defer cancel()
-	defer localConn.Close()
-
-	remoteConn, err := client.DialContext(ctx, "tcp", remoteAddr)
-
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
-
-		return fmt.Errorf("failed to connect to %s: %w", remoteAddr, err)
-	}
-
-	doneWatcher := make(chan struct{})
-
-	defer remoteConn.Close()
-
-	defer func() {
-		cancel()
-		<-doneWatcher
-	}()
-
-	go func() {
-		defer close(doneWatcher)
-
-		<-ctx.Done()
-		localConn.Close()
-		remoteConn.Close()
-	}()
-
-	done := make(chan error)
-
-	go func() {
-		_, err := io.Copy(localConn, remoteConn)
-
-		if err == nil {
-			err = closeWrite(localConn)
-		}
-
-		done <- err
-	}()
-
-	go func() {
-		_, err := io.Copy(remoteConn, localConn)
-
-		if err == nil {
-			err = closeWrite(remoteConn)
-		}
-
-		done <- err
-	}()
-
-	firstErr := <-done
-	if firstErr != nil {
-		localConn.Close()
-		remoteConn.Close()
-	}
-
-	secondErr := <-done
-
-	if ctx.Err() != nil {
-		return nil
-	}
-
-	return errors.Join(firstErr, secondErr)
-}
-
-func closeWrite(conn net.Conn) error {
-	cw, ok := conn.(interface {
-		CloseWrite() error
-	})
-
-	if ok {
-		return cw.CloseWrite()
-	}
-
-	return errors.New("connection does not support CloseWrite")
 }

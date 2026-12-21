@@ -17,7 +17,8 @@ func validatePort(port int) error {
 
 // 校验是不是 Hostname
 func validateHostname(hostname string) error {
-	// 校验疑似 ipv4 地址，如果 hasOtherChar 为 false，那么 hostname 就由数字和 `.` 组成，视为疑似 ipv4 地址
+	// hasOtherChar 为 false 表示只由数字和 `.` 组成，视为疑似 ipv4
+	// 配合 Contains(".") 拦住 127.999.0.1 这类非法 IP 被当作域名通过
 	hasOtherChar := strings.ContainsFunc(hostname, func(r rune) bool {
 		return !(r >= '0' && r <= '9' || r == '.')
 	})

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"time"
 	tsukiuessh "tsukiue/internal/ssh"
 )
@@ -54,10 +55,13 @@ func Connect(args []string) error {
 	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
+	// 用 WithCancelCause 记录取消原因，最后区分用户中断和 SSH 异常断开
 	sshCtx, cancel := context.WithCancelCause(signalCtx)
 	defer cancel(nil)
 
+	// doneWatcher 用于确认监听 SSH 状态的 goroutine 已经退出
 	doneWatcher := make(chan struct{})
+	// 缓冲 1：即使没人接收结果，发送方也不会阻塞
 	tunnelDone := make(chan error, 1)
 
 	go func() {
@@ -72,8 +76,15 @@ func Connect(args []string) error {
 		}
 	}()
 
+	// semaphore 信号量，用来处理 SSH Tunnel 超时但无法断开导致的 Goroutine 数量可能持续增加的问题
+	// 只有 slots 存在容量时，才会处理新的 SSH Tunnel Connection，否则这个 goroutine 会持续等待
+	// 直到某一个 dial 成功，slots 会空出新的容量，挂起的 goroutine 才会开始执行
+	slots := make(chan struct{}, 16)
+	var dialWG sync.WaitGroup
+
 	defer func() {
 		client.Close()
+		dialWG.Wait()
 		<-doneWatcher
 	}()
 
@@ -83,6 +94,8 @@ func Connect(args []string) error {
 			client,
 			*localPortPtr,
 			*remotePortPtr,
+			slots,
+			&dialWG,
 		)
 
 		tunnelDone <- err
@@ -90,9 +103,12 @@ func Connect(args []string) error {
 
 	var tunnelErr error
 
+	// 等待 Tunnel 退出或上下文被取消
 	select {
 	case tunnelErr = <-tunnelDone:
 	case <-sshCtx.Done():
+		// 取消后还要等 Tunnel 清理完；超时则直接关闭客户端
+		// 让阻塞在底层连接上的操作返回，从而让 Tunnel 退出
 		select {
 		case tunnelErr = <-tunnelDone:
 			if tunnelErr == nil {
@@ -112,6 +128,7 @@ func Connect(args []string) error {
 
 	cause := context.Cause(sshCtx)
 
+	// context.Canceled 为用户主动中断，属于正常退出
 	if errors.Is(cause, context.Canceled) {
 		return nil
 	}
