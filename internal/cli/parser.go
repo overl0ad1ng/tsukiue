@@ -16,6 +16,12 @@ func parseAddress(address string) (user string, host string, err error) {
 		return
 	}
 
+	// 是否为空
+	if before == "" || after == "" {
+		err = fmt.Errorf("user or host must not be empty")
+		return
+	}
+
 	// 空白字符为非法字符
 	if strings.ContainsFunc(before, unicode.IsSpace) || strings.ContainsFunc(after, unicode.IsSpace) {
 		err = fmt.Errorf("user or host must not contain whitespace")

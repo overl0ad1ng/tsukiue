@@ -1,8 +1,13 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"os"
+	"os/signal"
+	"time"
 	tsukiuessh "tsukiue/internal/ssh"
 )
 
@@ -44,27 +49,72 @@ func Connect(args []string) error {
 		return fmt.Errorf("SSH connection failed: %w", err)
 	}
 
-	defer client.Close()
-
 	fmt.Println("SSH connection established successfully")
 
-	session, err := client.NewSession()
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 
-	if err != nil {
-		return fmt.Errorf("failed to create a new session: %w", err)
+	sshCtx, cancel := context.WithCancelCause(signalCtx)
+	defer cancel(nil)
+
+	doneWatcher := make(chan struct{})
+	tunnelDone := make(chan error, 1)
+
+	go func() {
+		defer close(doneWatcher)
+
+		err := client.Wait()
+
+		if err != nil {
+			cancel(fmt.Errorf("ssh connection lost: %w", err))
+		} else {
+			cancel(errors.New("ssh connection closed unexpectedly"))
+		}
+	}()
+
+	defer func() {
+		client.Close()
+		<-doneWatcher
+	}()
+
+	go func() {
+		err := tsukiuessh.StartLocalTunnel(
+			sshCtx,
+			client,
+			*localPortPtr,
+			*remotePortPtr,
+		)
+
+		tunnelDone <- err
+	}()
+
+	var tunnelErr error
+
+	select {
+	case tunnelErr = <-tunnelDone:
+	case <-sshCtx.Done():
+		select {
+		case tunnelErr = <-tunnelDone:
+			if tunnelErr == nil {
+				fmt.Println("Cleaned Up!")
+			}
+		case <-time.After(5 * time.Second):
+			fmt.Println("Clean up timeout")
+			client.Close()
+			tunnelErr = <-tunnelDone
+			tunnelErr = errors.Join(tunnelErr, errors.New("client clean up timeout"))
+		}
 	}
 
-	defer session.Close()
-
-	output, err := session.CombinedOutput("whoami")
-
-	if err != nil {
-		return fmt.Errorf("failed to run commands in the session: %w", err)
+	if tunnelErr != nil {
+		return tunnelErr
 	}
 
-	fmt.Println(string(output))
+	cause := context.Cause(sshCtx)
 
-	tsukiuessh.StartLocalTunnel(client, *localPortPtr, *remotePortPtr)
+	if errors.Is(cause, context.Canceled) {
+		return nil
+	}
 
-	return nil
+	return cause
 }
