@@ -80,11 +80,11 @@ func Connect(args []string) error {
 	// 只有 slots 存在容量时，才会处理新的 SSH Tunnel Connection，否则这个 goroutine 会持续等待
 	// 直到某一个 dial 成功，slots 会空出新的容量，挂起的 goroutine 才会开始执行
 	slots := make(chan struct{}, 16)
-	var dialWG sync.WaitGroup
+	var channelWG sync.WaitGroup
 
 	defer func() {
 		client.Close()
-		dialWG.Wait()
+		channelWG.Wait()
 		<-doneWatcher
 	}()
 
@@ -95,7 +95,7 @@ func Connect(args []string) error {
 			*localPortPtr,
 			*remotePortPtr,
 			slots,
-			&dialWG,
+			&channelWG,
 		)
 
 		tunnelDone <- err
