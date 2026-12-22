@@ -1,4 +1,4 @@
-package cli
+package address
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 )
 
 // 解析目标地址，转换成 user 和 host
-func parseAddress(address string) (user string, host string, err error) {
+func ParseTarget(address string) (user string, host string, err error) {
 	before, after, found := strings.Cut(address, "@")
 
 	if !found {

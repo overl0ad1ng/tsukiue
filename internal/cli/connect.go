@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"sync"
 	"time"
+	"tsukiue/internal/address"
 	tsukiuessh "tsukiue/internal/ssh"
 )
 
@@ -27,8 +28,16 @@ func Connect(args []string) error {
 	// 处理 port 端口
 	port := *portPtr
 
-	if err := validatePort(port); err != nil {
-		return err
+	if err := address.ValidatePort(port); err != nil {
+		return fmt.Errorf("invalid ssh port: %w", err)
+	}
+
+	if err := address.ValidatePort(*localPortPtr); err != nil {
+		return fmt.Errorf("invalid local port: %w", err)
+	}
+
+	if err := address.ValidatePort(*remotePortPtr); err != nil {
+		return fmt.Errorf("invalid remote port: %w", err)
 	}
 
 	// 校验主机名
@@ -38,7 +47,7 @@ func Connect(args []string) error {
 
 	targetAddress := argCmd.Arg(0)
 
-	user, host, addressErr := parseAddress(targetAddress)
+	user, host, addressErr := address.ParseTarget(targetAddress)
 
 	if addressErr != nil {
 		return addressErr

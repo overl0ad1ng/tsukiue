@@ -1,139 +1,64 @@
-# Tsukiue 月上
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.assets/Tsukiue up_down bright.svg">
+  <img src="./.assets/Tsukiue up_down dark.svg" alt="Tsukiue — SSH tunnels, simplified" width="100%">
+</picture>
 
-一个由 Go 语言编写的轻量远程开发工具。
+[![Release](https://img.shields.io/github/v/release/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://go.dev/)
+[![Stars](https://img.shields.io/github/stars/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/stargazers)
+[![License](https://img.shields.io/github/license/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](./LICENSE)
 
-Tsukiue 旨在简化远程开发工作流程，将 SSH 连接、隧道管理、端口发现、远程命令执行以及构建产物传输等功能整合至统一的命令行界面（CLI）和终端用户界面（TUI）中。
+English · [简体中文](./README.zh.md)
 
-## 开发进度
+</div>
 
-### CLI 基础
+## About
 
-- [x] 基础命令行框架
-  - [x] 命令路由
-  - [x] 命令行参数解析
-  - [x] SSH 地址解析
-  - [x] 端口与主机名验证
-  - [x] 表驱动单元测试
-- [ ] 配置文件支持
-- [ ] 连接配置管理（Profiles）
+Tsukiue is a lightweight, open-source SSH tunnel management tool written in Go. It aims to simplify everyday port forwarding and tunnel management, starting with reliable single-tunnel operation.
 
-### SSH 连接
+## Getting Started
 
-- [x] SSH Client
-  - [x] 建立 SSH 连接
-  - [x] 基础连接超时配置
-  - [x] 远程命令执行
-- [ ] 身份认证
-  - [x] 私钥认证
-  - [ ] 密码认证
-  - [ ] 加密私钥支持
-  - [ ] SSH Agent 支持
-- [ ] 主机身份验证
-  - [x] Known Hosts 验证
-  - [ ] 动态主机密钥算法选择
-  - [ ] 未知主机信任管理
-- [ ] 断线检测与自动重连
+Once published, available binaries can be found on the [Releases](https://github.com/overl0ad1ng/tsukiue/releases) page.
 
-### SSH Tunnel
-
-- [x] 本地端口转发（Local Forwarding）
-  - [x] TCP Listener
-  - [x] 持续接收 TCP 连接
-  - [x] 建立远程目标连接
-  - [x] 双向数据转发
-  - [x] 并发连接处理
-  - [x] Goroutine 同步
-  - [x] TCP 半关闭
-  - [x] 基础错误处理与资源释放
-- [ ] 远程端口转发（Remote Forwarding）
-- [ ] 动态端口转发（Dynamic Forwarding）
-- [ ] 生命周期管理
-  - [ ] Context 取消机制
-  - [ ] 主动停止 Tunnel
-  - [ ] 优雅退出（Graceful Shutdown）
-  - [ ] 活跃连接追踪
-  - [ ] 并发连接数限制
-  - [ ] 连接超时管理
-- [ ] Tunnel 管理
-  - [ ] 自定义监听地址
-  - [ ] 自定义远程目标地址
-  - [ ] 多 Tunnel 管理
-  - [ ] Tunnel 状态监控
-  - [ ] 流量统计
-- [ ] 端口转发集成测试
-
-### 端口与服务发现
-
-- [ ] 端口扫描
-  - [ ] 本地端口可用性检测
-  - [ ] 远程端口扫描
-  - [ ] 并发扫描
-- [ ] 服务识别
-  - [ ] 基础协议识别
-  - [ ] HTTP / HTTPS 服务检测
-  - [ ] 网页标题提取
-
-### 远程开发工作流
-
-- [ ] 远程构建
-  - [ ] 执行远程构建命令
-  - [ ] 构建状态与日志
-  - [ ] 构建产物发现
-- [ ] 文件传输
-  - [ ] 远程文件下载
-  - [ ] 本地文件上传
-  - [ ] 构建产物传输
-- [ ] 本地进程管理
-  - [ ] 执行本地构建产物
-  - [ ] 进程状态监控
-  - [ ] 进程生命周期管理
-- [ ] 自动化开发工作流
-
-### TUI
-
-- [ ] 交互式终端界面
-  - [ ] SSH 连接管理
-  - [ ] Tunnel 管理
-  - [ ] 端口与服务发现
-  - [ ] 实时连接状态
-  - [ ] 日志查看
-  - [ ] 连接配置管理
-
-### 后台服务（Daemon）
-
-- [ ] 常驻后台服务
-  - [ ] 服务生命周期管理
-  - [ ] 后台 SSH 连接管理
-  - [ ] 后台 Tunnel 管理
-- [ ] 进程间通信（IPC）
-  - [ ] CLI 与 Daemon 通信
-  - [ ] TUI 与 Daemon 通信
-- [ ] 会话恢复
-
-### 工程化与发布
-
-- [ ] 跨平台支持
-  - [x] Windows 交叉编译
-  - [x] Windows 端口转发验证
-  - [ ] Linux 兼容性测试
-  - [ ] macOS 兼容性测试
-- [ ] 日志系统
-- [ ] 自动化测试
-- [ ] CI/CD
-- [ ] 自动化版本发布
-
-## 使用方法
-
-### 本地端口转发
+For local development:
 
 ```bash
-tsukiue connect -port=22 -identity=/path/to/private/key -local-port=3000 -remote-port=5173 user@example.com
+git clone https://github.com/overl0ad1ng/tsukiue.git
+cd tsukiue
+go mod download
+go test -race ./...
 ```
 
-建立 SSH 连接，将本地 `127.0.0.1:3000` 转发至远程服务器的 `127.0.0.1:5173`。
+See `go.mod` for the minimum Go version. The project uses Task to simplify development workflows.
 
-## 当前开发阶段
+## Roadmap
 
-Tsukiue 目前处于早期开发阶段，已实现基础 SSH 连接和本地端口转发，并在 Windows 环境下完成实际运行验证。
+| Version | Goals                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------- |
+| v0.1.0  | Single-tunnel operation, local forwarding, private key authentication and host key verification |
+| v0.2.0  | Background daemon, multiple tunnels, status inspection and lifecycle management                 |
+| Future  | TUI, port inspection and service discovery                                                      |
 
-下一阶段将重点实现 Tunnel 生命周期管理、Context 取消机制及优雅退出。
+The roadmap describes development goals, not necessarily shipped features.
+
+## Contributing
+
+Bug reports, feature requests and contributions are welcome. Please read the [contribution guidelines](./CONTRIBUTING.md) and see the [changelog](./CHANGELOG.md).
+
+## Contributors
+
+Thanks to everyone who has contributed to Tsukiue.
+
+<a href="https://github.com/overl0ad1ng/tsukiue/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=overl0ad1ng/tsukiue" alt="Tsukiue contributors">
+</a>
+
+## License
+
+See [LICENSE](./LICENSE) for details.
+
+---
+
+<div align="center">
+  <sub>Made with care, under the moon.</sub>
+</div>

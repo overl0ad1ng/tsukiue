@@ -1,4 +1,4 @@
-package cli
+package address
 
 import (
 	"fmt"
@@ -7,9 +7,9 @@ import (
 
 // 检查端口是否合法
 // 端口范围：1 ~ 65535
-func validatePort(port int) error {
+func ValidatePort(port int) error {
 	if port < 1 || port > 65535 {
-		return fmt.Errorf("invalid port: %v", port)
+		return fmt.Errorf("port %v is outside the range 1-65535", port)
 	}
 
 	return nil

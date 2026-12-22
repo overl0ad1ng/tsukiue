@@ -1,0 +1,108 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Tsukiue.
+title: "[Bug]: "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a bug.
+        Please provide enough information for us to reproduce and investigate the issue.
+
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: Before Submitting
+      options:
+        - label: I have searched existing issues and found no duplicates.
+          required: true
+        - label: I have read the contribution guidelines.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clearly describe the bug you encountered.
+    validations:
+      required: true
+
+  - type: input
+    id: tsukiue-version
+    attributes:
+      label: Tsukiue Version
+      placeholder: "e.g., v0.1.0 or commit hash"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: operating-system
+    attributes:
+      label: Operating System
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating System Version
+      placeholder: "e.g., Windows 11, Debian 13"
+    validations:
+      required: true
+
+  - type: input
+    id: go-version
+    attributes:
+      label: Go Version
+      description: Required if you built Tsukiue from source.
+      placeholder: "Output of go version"
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Provide the exact steps or commands needed to reproduce the issue.
+      placeholder: |
+        1. Run ...
+        2. Connect to ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Actual Behavior
+      description: What actually happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: |
+        Paste any relevant terminal output or error messages.
+        Remove sensitive information, including credentials,
+        private keys, usernames, and server addresses.
+      render: shell
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Add any other information that may help us investigate the issue.
