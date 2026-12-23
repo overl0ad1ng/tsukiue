@@ -1,0 +1,84 @@
+version: "3"
+
+vars:
+  APP_NAME: tsukiue
+  BIN_DIR: ./bin
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  fmt:
+    desc: Format Go source files
+    cmds:
+      - gofmt -w .
+
+  vet:
+    desc: Run Go static analysis
+    cmds:
+      - go vet ./...
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go test ./...
+
+  test:race:
+    desc: Run tests with race detector
+    cmds:
+      - go test -race ./...
+
+  build:
+    desc: Build for current platform
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - go build -o {{.BIN_DIR}}/{{.APP_NAME}} .
+
+  build:all:
+    desc: Cross compile for all supported platforms
+    cmds:
+      - |
+        set -e
+
+        targets="
+        windows amd64
+        windows arm64
+        linux amd64
+        linux arm64
+        darwin amd64
+        darwin arm64
+        "
+
+        mkdir -p {{.BIN_DIR}}
+
+        while read -r os arch; do
+          [ -z "$os" ] && continue
+
+          echo "Building $os/$arch..."
+
+          ext=""
+          if [ "$os" = "windows" ]; then
+            ext=".exe"
+          fi
+
+          CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
+            go build \
+            -o "{{.BIN_DIR}}/{{.APP_NAME}}_${os}_${arch}${ext}" .
+
+        done <<EOF
+        $targets
+        EOF
+
+  check:
+    desc: Run quality checks
+    deps:
+      - vet
+      - test
+      - build
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf {{.BIN_DIR}}
