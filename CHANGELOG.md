@@ -48,5 +48,5 @@ SSH tunnel management through a standalone command-line interface.
 - Added GitHub issue forms for bug reports and feature requests.
 - Added a standardized pull request template.
 
-[Unreleased]: https://github.com/overl0ad1ng/tsukiue/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/overl0ad1ng/tsukiue/releases/tag/v0.1.0
+[Unreleased]: https://github.com/tsukiue/tsukiue/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tsukiue/tsukiue/releases/tag/v0.1.0

@@ -3,10 +3,10 @@
   <img src="./.assets/Tsukiue up_down dark.svg" alt="Tsukiue — SSH tunnels, simplified" width="100%">
 </picture>
 
-[![Release](https://img.shields.io/github/v/release/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/releases)
-[![Go](https://img.shields.io/github/go-mod/go-version/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://go.dev/)
-[![Stars](https://img.shields.io/github/stars/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/stargazers)
-[![License](https://img.shields.io/github/license/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/tsukiue/tsukiue?style=flat-square&color=777da5)](https://github.com/tsukiue/tsukiue/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/tsukiue/tsukiue?style=flat-square&color=777da5)](https://go.dev/)
+[![Stars](https://img.shields.io/github/stars/tsukiue/tsukiue?style=flat-square&color=777da5)](https://github.com/tsukiue/tsukiue/stargazers)
+[![License](https://img.shields.io/github/license/tsukiue/tsukiue?style=flat-square&color=777da5)](./LICENSE)
 
 English · [简体中文](./README.zh.md)
 
@@ -18,12 +18,12 @@ Tsukiue is a lightweight, open-source SSH tunnel management tool written in Go. 
 
 ## Getting Started
 
-Once published, available binaries can be found on the [Releases](https://github.com/overl0ad1ng/tsukiue/releases) page.
+Once published, available binaries can be found on the [Releases](https://github.com/tsukiue/tsukiue/releases) page.
 
 For local development:
 
 ```bash
-git clone https://github.com/overl0ad1ng/tsukiue.git
+git clone https://github.com/tsukiue/tsukiue.git
 cd tsukiue
 go mod download
 go test -race ./...
@@ -49,8 +49,8 @@ Bug reports, feature requests and contributions are welcome. Please read the [co
 
 Thanks to everyone who has contributed to Tsukiue.
 
-<a href="https://github.com/overl0ad1ng/tsukiue/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=overl0ad1ng/tsukiue" alt="Tsukiue contributors">
+<a href="https://github.com/tsukiue/tsukiue/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=tsukiue/tsukiue" alt="Tsukiue contributors">
 </a>
 
 ## License

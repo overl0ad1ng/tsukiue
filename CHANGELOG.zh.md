@@ -47,5 +47,5 @@ Tsukiue 的首个正式版本，建立了基于独立命令行工具的 SSH 隧�
 - 新增用于错误报告和功能建议的 GitHub Issue 表单。
 - 新增标准化的 Pull Request 模板。
 
-[未发布]: https://github.com/overl0ad1ng/tsukiue/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/overl0ad1ng/tsukiue/releases/tag/v0.1.0
+[未发布]: https://github.com/tsukiue/tsukiue/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tsukiue/tsukiue/releases/tag/v0.1.0

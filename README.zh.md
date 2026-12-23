@@ -3,10 +3,10 @@
   <img src="./.assets/Tsukiue up_down dark.svg" alt="Tsukiue — SSH tunnels, simplified" width="100%">
 </picture>
 
-[![Release](https://img.shields.io/github/v/release/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/releases)
-[![Go](https://img.shields.io/github/go-mod/go-version/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://go.dev/)
-[![Stars](https://img.shields.io/github/stars/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](https://github.com/overl0ad1ng/tsukiue/stargazers)
-[![License](https://img.shields.io/github/license/overl0ad1ng/tsukiue?style=flat-square&color=777da5)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/tsukiue/tsukiue?style=flat-square&color=777da5)](https://github.com/tsukiue/tsukiue/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/tsukiue/tsukiue?style=flat-square&color=777da5)](https://go.dev/)
+[![Stars](https://img.shields.io/github/stars/tsukiue/tsukiue?style=flat-square&color=777da5)](https://github.com/tsukiue/tsukiue/stargazers)
+[![License](https://img.shields.io/github/license/tsukiue/tsukiue?style=flat-square&color=777da5)](./LICENSE)
 
 [English](./README.md) · 简体中文
 
@@ -18,12 +18,12 @@
 
 ## 快速开始
 
-正式发布后，可在 [Releases](https://github.com/overl0ad1ng/tsukiue/releases) 获取可用的构建产物。
+正式发布后，可在 [Releases](https://github.com/tsukiue/tsukiue/releases) 获取可用的构建产物。
 
 从源码开发：
 
 ```bash
-git clone https://github.com/overl0ad1ng/tsukiue.git
+git clone https://github.com/tsukiue/tsukiue.git
 cd tsukiue
 go mod download
 go test -race ./...
@@ -49,8 +49,8 @@ go test -race ./...
 
 感谢每一位为月上做出贡献的人。
 
-<a href="https://github.com/overl0ad1ng/tsukiue/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=overl0ad1ng/tsukiue" alt="Tsukiue contributors">
+<a href="https://github.com/tsukiue/tsukiue/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=tsukiue/tsukiue" alt="Tsukiue contributors">
 </a>
 
 ## 开源协议
