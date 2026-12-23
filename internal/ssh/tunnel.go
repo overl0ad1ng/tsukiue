@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -19,12 +20,13 @@ func StartLocalTunnel(
 	localPort, remotePort int,
 	slots chan struct{},
 	dialWG *sync.WaitGroup,
+	drain <-chan struct{},
 ) error {
 	var wg sync.WaitGroup
 	ctx, cancel := context.WithCancel(ctx) // tunnelCtx
 
-	// 必须先 cancel 再 Wait
-	// goroutine 要靠 ctx 退出，反过来会死锁
+	// 必须先 cancel 再 Wait，goroutine 要靠 ctx 退出，反过来会死锁
+	// graceful 退出路径已经提前 Wait 过已有连接，这里主要是给 cancelled / 错误路径收尾
 	defer func() {
 		cancel()
 		wg.Wait()
@@ -43,19 +45,45 @@ func StartLocalTunnel(
 
 	// Accept 不感知 ctx，只能通过关闭 Listener 来打断它
 	wg.Go(func() {
-		<-ctx.Done()
+		select {
+		case <-ctx.Done():
+		case <-drain:
+		}
+
 		localListener.Close()
 	})
+
+	drained := func() bool {
+		select {
+		case <-drain:
+			return true
+		default:
+			return false
+		}
+	}
 
 	for {
 		localConn, err := localListener.Accept()
 
 		if err != nil {
+			// Context 取消会关闭 Listener，属于主动退出
 			if ctx.Err() != nil {
 				return nil
 			}
 
+			// 只有 Listener 被关闭且 drain 已触发才是优雅退出，
+			// 避免 drain 期间的真实网络错误被忽略
+			if errors.Is(err, net.ErrClosed) && drained() {
+				break
+			}
+
 			return fmt.Errorf("failed to accept a connection in local listener: %w", err)
+		}
+
+		// drain 后 Accept 恰好返回的连接不再接管，直接关闭
+		if drained() {
+			localConn.Close()
+			break
 		}
 
 		wg.Go(func() {
@@ -66,4 +94,8 @@ func StartLocalTunnel(
 			}
 		})
 	}
+
+	wg.Wait()
+
+	return nil
 }
