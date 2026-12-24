@@ -5,4 +5,3 @@ var (
 )
 
 const Codename = "Borealis"
-const ProtocolVersion = 1

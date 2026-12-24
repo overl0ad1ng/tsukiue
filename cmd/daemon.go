@@ -6,12 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"tsukiue/internal/daemon"
+	"tsukiue/internal/ipc"
 
 	"github.com/charmbracelet/log"
-	"github.com/gofrs/flock"
 	"github.com/spf13/cobra"
 )
 
@@ -29,11 +28,30 @@ var daemonStartCmd = &cobra.Command{
 	Use:   "start",
 	Short: "Start the background daemon",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		held, err := daemon.IsLocked()
+		if err != nil {
+			log.Error("Failed to check daemon lock", "err", err)
+			return fmt.Errorf("failed to check daemon lock: %w", err)
+		}
+
+		// 如果 daemon 已经存在 退出
+		if held {
+			log.Debug("Daemon lock is already held, attempting handshake...")
+			if err := daemon.WaitReady(cmd.Context()); err != nil {
+				log.Error("Failed to handshake with existing daemon", "err", err)
+				return fmt.Errorf("daemon lock is held, but handshake failed: %w", err)
+			}
+
+			log.Info("Daemon is already running")
+			log.Info("You can use:\n\ttsukiue daemon attach\tto attach the daemon\n\ttsukiue daemon status\tto check the daemon status\n\ttsukiue daemon stop  \tto stop the background daemon")
+			return nil
+		}
+
 		log.Debug("Starting daemon...")
 		executable, err := os.Executable()
 
 		if err != nil {
-			log.Error("Failed to obtain the executable file path", err)
+			log.Error("Failed to obtain the executable file path", "err", err)
 			return fmt.Errorf("failed to obtain the executable file path: %w", err)
 		}
 
@@ -49,7 +67,7 @@ var daemonStartCmd = &cobra.Command{
 		err = processCmd.Start()
 
 		if err != nil {
-			log.Error("Failed to run daemon", err)
+			log.Error("Failed to run daemon", "err", err)
 			return fmt.Errorf("failed to run daemon serve: %w", err)
 		}
 
@@ -60,16 +78,35 @@ var daemonStartCmd = &cobra.Command{
 			"pid", processId,
 		)
 
-		err = processCmd.Process.Release()
+		// 等待新启动的 daemon 完成 IPC handshake 就绪
+		log.Debug("Waiting for daemon to become ready...")
+		if readyErr := daemon.WaitReady(cmd.Context()); readyErr != nil {
+			log.Error("Failed to handshake with newly started daemon", "err", readyErr)
+			err := fmt.Errorf("daemon handshake failed: %w", readyErr)
+
+			killErr := processCmd.Process.Kill()
+			if killErr != nil && !errors.Is(killErr, os.ErrProcessDone) {
+				log.Error("Failed to kill the daemon", "err", killErr)
+				return errors.Join(err, fmt.Errorf("failed to kill the daemon: %w", killErr))
+			}
+
+			var exitErr *exec.ExitError
+			if waitErr := processCmd.Wait(); waitErr != nil && !errors.As(waitErr, &exitErr) {
+				log.Error("Failed to wait for killed daemon process", "err", waitErr)
+				return errors.Join(err, fmt.Errorf("failed to wait for daemon exit: %w", waitErr))
+			}
+
+			return err
+		}
 
 		if err := processCmd.Process.Release(); err != nil {
 			log.Warn(
 				"Failed to release daemon process handle",
 				"error", err,
 			)
+		} else {
+			log.Debug("Daemon process handle released")
 		}
-
-		log.Debug("Daemon process handle released")
 
 		log.Info("Daemon running successfully!")
 
@@ -109,56 +146,21 @@ var daemonServeCmd = &cobra.Command{
 	Use:    "serve",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) (runErr error) {
-		userDir, err := os.UserCacheDir()
-
+		lock, locked, err := daemon.TryLock()
 		if err != nil {
-			log.Error("Failed to get user cache dir")
-			return fmt.Errorf("failed to get user cache dir: %w", err)
-		}
-
-		log.Debug("User cache dir", "dir", userDir)
-
-		lockPath := filepath.Join(userDir, "tsukiue", "daemon.lock")
-
-		if err := os.MkdirAll(filepath.Dir(lockPath), 0700); err != nil {
-			log.Error("failed to create lock file dir", "err", err)
-			return fmt.Errorf("create lock dir: %w", err)
-		}
-
-		log.Debug("Lock file path", "path", lockPath)
-
-		fileLock := flock.New(lockPath)
-
-		log.Debug("A new flock instance created")
-
-		locked, err := fileLock.TryLock()
-
-		if err != nil {
-			log.Error("Failed to get file lock", "err", err)
-			return fmt.Errorf("failed to acquire daemon lock: %w", err)
+			return err
 		}
 
 		if !locked {
-			log.Debug("Daemon lock is already held", "locked", locked, "err", err)
 			log.Info("Daemon is already running\n")
 			log.Info("You can use:\n\ttsukiue daemon attach\tto attach the daemon\n\ttsukiue daemon status\tto check the daemon status\n\ttsukiue daemon stop  \tto stop the background daemon")
 			return nil
 		}
 
 		defer func() {
-			log.Debug("Unlocking flock...")
-
-			err := fileLock.Unlock()
-			if err != nil {
-				log.Error("Failed to unlock daemon file lock", "err", err)
-				runErr = errors.Join(
-					runErr,
-					fmt.Errorf("failed to unlock daemon.lock: %w", err),
-				)
-				return
+			if err := lock.Unlock(); err != nil {
+				runErr = errors.Join(runErr, err)
 			}
-
-			log.Debug("flock Unlocked")
 		}()
 
 		ctx, stop := signal.NotifyContext(
@@ -167,15 +169,16 @@ var daemonServeCmd = &cobra.Command{
 			syscall.SIGTERM,
 		)
 
-		log.Info("Daemon started", "pid", os.Getpid())
-
 		defer stop()
 
-		<-ctx.Done()
+		listener, err := ipc.Listen()
+		if err != nil {
+			return fmt.Errorf("failed to initialize IPC listener: %w", err)
+		}
 
-		log.Info("Daemon shutting down")
+		log.Info("Daemon started", "pid", os.Getpid())
 
-		return nil
+		return ipc.Serve(ctx, listener)
 	},
 }
 
