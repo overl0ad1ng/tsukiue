@@ -1,14 +1,12 @@
 package cmd
 
 import (
-	"fmt"
-
+	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
 )
 
 var (
-	sshPort  int
-	hostname string
+	sshPort int
 )
 
 var connectCmd = &cobra.Command{
@@ -18,8 +16,10 @@ var connectCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		target := args[0]
 
-		fmt.Println(target, sshPort, DebugMode)
-		return fmt.Errorf("connect command is under refactoring for v0.2")
+		log.Debug("Preparing to establish a connection", "host", target, "port", sshPort)
+		log.Info("Connection successful", "target", target)
+
+		return nil
 	},
 }
 

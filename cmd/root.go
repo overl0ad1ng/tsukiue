@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 	"tsukiue/internal/buildinfo"
 
+	"charm.land/fang/v2"
+	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
 )
 
@@ -20,14 +24,26 @@ var rootCmd = &cobra.Command{
 	Version: fmt.Sprintf("%s (%s)", buildinfo.Version, buildinfo.Codename),
 	Short:   "Manage your SSH, simplified, powerful, everything is under control.",
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
-		if DebugMode {
-			fmt.Println("[DEBUG] Debug logging has been enabled")
-		}
+		initLogger()
 	},
 }
 
+func initLogger() {
+	log.SetOutput(os.Stderr)
+	log.SetTimeFormat(time.TimeOnly)
+
+	if DebugMode {
+		log.SetLevel(log.DebugLevel)
+		log.SetReportCaller(true)
+		log.Debug("Debug mode enabled")
+	} else {
+		log.SetLevel(log.InfoLevel)
+		log.SetReportCaller(false)
+	}
+}
+
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
+	if err := fang.Execute(context.Background(), rootCmd); err != nil {
 		os.Exit(1)
 	}
 }
