@@ -5,6 +5,10 @@ vars:
   BIN_DIR: ./bin
 
 tasks:
+  dev:
+    cmds:
+      - go run -ldflags="-X cmd/root.debugBuild=true" . {{.CLI_ARGS}}
+
   default:
     desc: Show available tasks
     cmds:
