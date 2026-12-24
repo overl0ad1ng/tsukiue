@@ -43,3 +43,37 @@ func WaitReady(ctx context.Context) error {
 		}
 	}
 }
+
+// WaitStopped 轮询检查 daemon 实例锁状态，
+// 直到锁不再被持有、Context 被取消或等待超时。
+func WaitStopped(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+
+	held, err := IsLocked()
+	if err != nil {
+		return fmt.Errorf("check daemon lock: %w", err)
+	}
+	if !held {
+		return nil
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for daemon stop: %w", ctx.Err())
+		case <-ticker.C:
+			held, err := IsLocked()
+			if err != nil {
+				return fmt.Errorf("check daemon lock: %w", err)
+			}
+
+			if !held {
+				return nil
+			}
+		}
+	}
+}

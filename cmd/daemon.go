@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -117,9 +118,32 @@ var daemonStartCmd = &cobra.Command{
 var daemonStopCmd = &cobra.Command{
 	Use:   "stop",
 	Short: "Stop the background daemon",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		held, err := daemon.IsLocked()
+		if err != nil {
+			log.Error("Failed to check daemon lock", "err", err)
+			return fmt.Errorf("failed to check daemon lock: %w", err)
+		}
+
+		if !held {
+			log.Info("Daemon is not running")
+			return nil
+		}
+
 		log.Debug("Stopping daemon...")
-		// TODO: 通过 IPC 或 PID 文件停止进程
+		if err := ipc.Call(cmd.Context(), "daemon.stop", nil, nil); err != nil {
+			log.Error("Failed to stop daemon", "err", err)
+			return fmt.Errorf("failed to stop daemon: %w", err)
+		}
+
+		log.Debug("Waiting for daemon to stop...")
+		if err := daemon.WaitStopped(cmd.Context()); err != nil {
+			log.Error("Failed to wait for daemon to stop", "err", err)
+			return fmt.Errorf("failed to wait for daemon to stop: %w", err)
+		}
+
+		log.Info("Daemon stopped successfully")
 		return nil
 	},
 }
@@ -127,8 +151,29 @@ var daemonStopCmd = &cobra.Command{
 var daemonStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Check the running status of background daemons",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		held, err := daemon.IsLocked()
+		if err != nil {
+			log.Error("Failed to check daemon lock", "err", err)
+			return fmt.Errorf("failed to check daemon lock: %w", err)
+		}
+
+		if !held {
+			log.Info("Daemon is not running")
+			return nil
+		}
+
 		log.Debug("Checking daemon status...")
+
+		var status daemon.DaemonStatus
+		if err := ipc.Call(cmd.Context(), "daemon.status", nil, &status); err != nil {
+			log.Error("Failed to get daemon status", "err", err)
+			return fmt.Errorf("failed to get daemon status: %w", err)
+		}
+
+		log.Info("Successfully retrieved daemon status")
+		log.Debug("Daemon status snapshot", "status", status)
 		return nil
 	},
 }
@@ -138,6 +183,23 @@ var daemonAttachCmd = &cobra.Command{
 	Short: "attach the started daemon",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		log.Debug("Attaching daemon...")
+		return nil
+	},
+}
+
+var daemonPingCmd = &cobra.Command{
+	Use:   "ping",
+	Short: "Ping the background daemon",
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		log.Debug("Pinging daemon...")
+
+		if err := ipc.Ping(cmd.Context()); err != nil {
+			log.Error("Failed to ping daemon", "err", err)
+			return fmt.Errorf("failed to ping daemon: %w", err)
+		}
+
+		log.Info("pong")
 		return nil
 	},
 }
@@ -163,13 +225,21 @@ var daemonServeCmd = &cobra.Command{
 			}
 		}()
 
-		ctx, stop := signal.NotifyContext(
+		signalCtx, stop := signal.NotifyContext(
 			cmd.Context(),
 			os.Interrupt,
 			syscall.SIGTERM,
 		)
-
 		defer stop()
+
+		daemonCtx, cancel := context.WithCancel(signalCtx)
+		defer cancel()
+
+		d := daemon.New(cancel)
+		router, err := d.NewRouter()
+		if err != nil {
+			return fmt.Errorf("failed to initialize daemon router: %w", err)
+		}
 
 		listener, err := ipc.Listen()
 		if err != nil {
@@ -178,7 +248,7 @@ var daemonServeCmd = &cobra.Command{
 
 		log.Info("Daemon started", "pid", os.Getpid())
 
-		return ipc.Serve(ctx, listener)
+		return ipc.Serve(daemonCtx, listener, router)
 	},
 }
 
@@ -189,6 +259,7 @@ func init() {
 	daemonCmd.AddCommand(daemonStopCmd)
 	daemonCmd.AddCommand(daemonStatusCmd)
 	daemonCmd.AddCommand(daemonAttachCmd)
+	daemonCmd.AddCommand(daemonPingCmd)
 	daemonCmd.AddCommand(daemonServeCmd)
 
 	rootCmd.AddCommand(daemonCmd)

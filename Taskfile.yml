@@ -3,6 +3,20 @@ version: "3"
 vars:
   APP_NAME: tsukiue
   BIN_DIR: ./bin
+  VERSION:
+    sh: |
+      while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+          *Version*=*\"*\"*) v=${line#*\"}; echo "${v%%\"*}"; break ;;
+        esac
+      done < internal/buildinfo/buildinfo.go
+  CODENAME:
+    sh: |
+      while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+          *Codename*=*\"*\"*) c=${line#*\"}; echo "${c%%\"*}"; break ;;
+        esac
+      done < internal/buildinfo/buildinfo.go
 
 tasks:
   dev:
@@ -36,44 +50,65 @@ tasks:
 
   build:
     desc: Build for current platform
+    vars:
+      CLEAN_VERSION: '{{.VERSION | trimPrefix "v"}}'
+      LOWER_CODENAME: '{{.CODENAME | lower}}'
     cmds:
       - mkdir -p {{.BIN_DIR}}
-      - go build -o {{.BIN_DIR}}/{{.APP_NAME}} .
+      - go build -ldflags="-X tsukiue/internal/buildinfo.Version={{.CLEAN_VERSION}}" -o "{{.BIN_DIR}}/{{.APP_NAME}}_{{OS}}_{{ARCH}}_v{{.CLEAN_VERSION}}_{{.LOWER_CODENAME}}{{exeExt}}" .
+
+  build:target:
+    internal: true
+    vars:
+      CLEAN_VERSION: '{{.VERSION | trimPrefix "v"}}'
+      LOWER_CODENAME: '{{.CODENAME | lower}}'
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - |
+        set -e
+
+        ext=""
+        if [ "{{.OS}}" = "windows" ]; then
+          ext=".exe"
+        fi
+
+        for arch in amd64 arm64; do
+          output="{{.BIN_DIR}}/{{.APP_NAME}}_{{.OS}}_${arch}_v{{.CLEAN_VERSION}}_{{.LOWER_CODENAME}}${ext}"
+          echo "Building {{.OS}}/$arch -> $output"
+
+          CGO_ENABLED=0 GOOS="{{.OS}}" GOARCH="$arch" \
+            go build \
+            -ldflags="-X tsukiue/internal/buildinfo.Version={{.CLEAN_VERSION}}" \
+            -o "$output" .
+        done
+
+  build:darwin:
+    desc: Cross compile for macOS (amd64, arm64)
+    cmds:
+      - task: build:target
+        vars:
+          OS: darwin
+
+  build:linux:
+    desc: Cross compile for Linux (amd64, arm64)
+    cmds:
+      - task: build:target
+        vars:
+          OS: linux
+
+  build:windows:
+    desc: Cross compile for Windows (amd64, arm64)
+    cmds:
+      - task: build:target
+        vars:
+          OS: windows
 
   build:all:
     desc: Cross compile for all supported platforms
     cmds:
-      - |
-        set -e
-
-        targets="
-        windows amd64
-        windows arm64
-        linux amd64
-        linux arm64
-        darwin amd64
-        darwin arm64
-        "
-
-        mkdir -p {{.BIN_DIR}}
-
-        while read -r os arch; do
-          [ -z "$os" ] && continue
-
-          echo "Building $os/$arch..."
-
-          ext=""
-          if [ "$os" = "windows" ]; then
-            ext=".exe"
-          fi
-
-          CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
-            go build \
-            -o "{{.BIN_DIR}}/{{.APP_NAME}}_${os}_${arch}${ext}" .
-
-        done <<EOF
-        $targets
-        EOF
+      - task: build:windows
+      - task: build:linux
+      - task: build:darwin
 
   check:
     desc: Run quality checks

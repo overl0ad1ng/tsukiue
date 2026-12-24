@@ -13,8 +13,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var Version = "v0.1.0-dev"
-
 // 编译期通过 -ldflags "-X myapp/cmd.debugBuild=true" 注入默认值
 var debugBuild string
 var DebugMode, _ = strconv.ParseBool(debugBuild)
@@ -43,7 +41,7 @@ func initLogger() {
 }
 
 func Execute() {
-	if err := fang.Execute(context.Background(), rootCmd); err != nil {
+	if err := fang.Execute(context.Background(), rootCmd, fang.WithVersion(rootCmd.Version)); err != nil {
 		os.Exit(1)
 	}
 }
