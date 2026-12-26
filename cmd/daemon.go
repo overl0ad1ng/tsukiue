@@ -8,8 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"syscall"
+	"tsukiue/internal/buildinfo"
 	"tsukiue/internal/daemon"
+	"tsukiue/internal/format"
 	"tsukiue/internal/ipc"
 	"tsukiue/internal/ui"
 
@@ -165,24 +168,27 @@ var daemonStatusCmd = &cobra.Command{
 			return fmt.Errorf("failed to check daemon lock: %w", err)
 		}
 
-		if !held {
-			if statusOutputJSON {
-				return errors.New("daemon is not running")
+		var status *daemon.DaemonStatus
+		if held {
+			log.Debug("Checking daemon status...")
+
+			var s daemon.DaemonStatus
+			if err := ipc.Call(cmd.Context(), "daemon.status", nil, &s); err != nil {
+				log.Error("Failed to get daemon status", "err", err)
+				return fmt.Errorf("failed to get daemon status: %w", err)
 			}
 
-			log.Info("Daemon is not running")
-			return nil
-		}
-
-		log.Debug("Checking daemon status...")
-
-		var status daemon.DaemonStatus
-		if err := ipc.Call(cmd.Context(), "daemon.status", nil, &status); err != nil {
-			log.Error("Failed to get daemon status", "err", err)
-			return fmt.Errorf("failed to get daemon status: %w", err)
+			status = &s
+			log.Debug("Daemon Status", "status", *status)
+		} else {
+			log.Debug("Daemon is not running")
 		}
 
 		if statusOutputJSON {
+			if status == nil {
+				return errors.New("daemon is not running")
+			}
+
 			enc := json.NewEncoder(cmd.OutOrStdout())
 			enc.SetIndent("", "  ")
 			if err := enc.Encode(status); err != nil {
@@ -192,8 +198,43 @@ var daemonStatusCmd = &cobra.Command{
 			return nil
 		}
 
-		if _, err := lipgloss.Fprintln(cmd.OutOrStdout(), ui.StatusView(status)); err != nil {
-			return fmt.Errorf("failed to render daemon status: %w", err)
+		// TODO: 输出格式化的 Daemon Status
+		fmt.Printf("Tsukiue %s %s\n", buildinfo.Version, buildinfo.Codename)
+		fmt.Printf("\nDaemon\n")
+		if status == nil {
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("Status"),
+				ui.ErrorStyle.Render("Stopped"),
+			))
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("IPC"),
+				ui.ErrorStyle.Render("Disconnect"),
+			))
+
+			return nil
+		} else {
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("Status"),
+				ui.SuccessStyle.Render("Running"),
+			))
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("PID"),
+				strconv.Itoa(status.PID),
+			))
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("Uptime"),
+				format.Uptime(status.Uptime),
+			))
+			fmt.Println(lipgloss.JoinHorizontal(
+				lipgloss.Left,
+				ui.LabelStyle.Render("IPC"),
+				ui.SuccessStyle.Render("Connected"),
+			))
 		}
 
 		return nil
