@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,7 +11,9 @@ import (
 	"syscall"
 	"tsukiue/internal/daemon"
 	"tsukiue/internal/ipc"
+	"tsukiue/internal/ui"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/log"
 	"github.com/spf13/cobra"
 )
@@ -23,7 +26,10 @@ var daemonCmd = &cobra.Command{
 	// },
 }
 
-var attachDaemonWhenRunning bool
+var (
+	attachDaemonWhenRunning bool
+	statusOutputJSON        bool
+)
 
 var daemonStartCmd = &cobra.Command{
 	Use:   "start",
@@ -160,6 +166,10 @@ var daemonStatusCmd = &cobra.Command{
 		}
 
 		if !held {
+			if statusOutputJSON {
+				return errors.New("daemon is not running")
+			}
+
 			log.Info("Daemon is not running")
 			return nil
 		}
@@ -172,8 +182,20 @@ var daemonStatusCmd = &cobra.Command{
 			return fmt.Errorf("failed to get daemon status: %w", err)
 		}
 
-		log.Info("Successfully retrieved daemon status")
-		log.Debug("Daemon status snapshot", "status", status)
+		if statusOutputJSON {
+			enc := json.NewEncoder(cmd.OutOrStdout())
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(status); err != nil {
+				return fmt.Errorf("failed to encode daemon status: %w", err)
+			}
+
+			return nil
+		}
+
+		if _, err := lipgloss.Fprintln(cmd.OutOrStdout(), ui.StatusView(status)); err != nil {
+			return fmt.Errorf("failed to render daemon status: %w", err)
+		}
+
 		return nil
 	},
 }
@@ -254,6 +276,7 @@ var daemonServeCmd = &cobra.Command{
 
 func init() {
 	daemonStartCmd.Flags().BoolVarP(&attachDaemonWhenRunning, "attach", "a", false, "Attach directly when running a daemon process")
+	daemonStatusCmd.Flags().BoolVar(&statusOutputJSON, "json", false, "Output daemon status as JSON")
 
 	daemonCmd.AddCommand(daemonStartCmd)
 	daemonCmd.AddCommand(daemonStopCmd)
